@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор вибору доїльного обладнання</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .control-panel {
+            background: #eef2f5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        label {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 15px 0;
+        }
+        input[type="number"] {
+            font-size: 1.1em;
+            padding: 5px;
+            width: 100px;
+        }
+        .result-panel {
+            display: none;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .result-panel h2 {
+            color: #27ae60;
+            margin-top: 0;
+        }
+        .specs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .spec-item {
+            background: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            border-left: 4px solid #3498db;
+        }
+        .pros-cons {
+            margin-top: 20px;
+        }
+        .pros { color: #27ae60; }
+        .cons { color: #c0392b; }
+        ul { margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Лабораторна робота: Вибір доїльної установки</h1>
+    <p>Задайте кількість дійних корів на фермі (від 10 до 10 000 голів), щоб система автоматично підібрала оптимальний тип доїльного залу згідно з інженерними та економічними нормами.</p>
+
+    <div class="control-panel">
+        <label for="cowInput">Кількість голів дійного стада: </label>
+        <input type="number" id="cowInput" min="10" max="10000" value="100">
+        <input type="range" id="cowSlider" min="10" max="10000" step="10" value="100">
+        <button onclick="calculateSystem()" style="padding: 10px 20px; font-size: 1em; background: #3498db; color: #fff; border: none; border-radius: 5px; cursor: pointer; margin-top: 10px;">Провести розрахунок</button>
+    </div>
+
+    <div id="resultPanel" class="result-panel">
+        <h2 id="systemName">Назва установки</h2>
+        <div id="imagePlaceholder"></div>
+        <p id="systemDesc">Опис системи...</p>
+        
+        <div class="specs">
+            <div class="spec-item">
+                <strong>Орієнтовна пропускна здатність:</strong> <br><span id="throughput"></span>
+            </div>
+            <div class="spec-item">
+                <strong>Рівень автоматизації:</strong> <br><span id="automation"></span>
+            </div>
+        </div>
+
+        <div class="pros-cons">
+            <div class="pros">
+                <strong>Переваги:</strong>
+                <ul id="prosList"></ul>
+            </div>
+            <div class="cons">
+                <strong>Обмеження:</strong>
+                <ul id="consList"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Синхронізація повзунка та поля вводу
+    const cowInput = document.getElementById('cowInput');
+    const cowSlider = document.getElementById('cowSlider');
+
+    cowInput.addEventListener('input', function() { cowSlider.value = cowInput.value; });
+    cowSlider.addEventListener('input', function() { cowInput.value = cowSlider.value; });
+
+    // База даних систем
+    const systems = [
+        {
+            maxCows: 50,
+            name: 'Лінійна доїльна установка (молокопровід) або пересувні апарати',
+            imageTag: '',
+            desc: 'Система для невеликих ферм із прив\'язним утриманням. Доїння відбувається безпосередньо в стійлі з транспортуванням молока по трубах у танк-охолоджувач.',
+            throughput: '20-40 корів на годину (залежить від кількості апаратів)',
+            automation: 'Низький (ручне підключення, миття вимені)',
+            pros: ['Низькі капітальні інвестиції', 'Індивідуальний підхід до кожної тварини', 'Простота обслуговування'],
+            cons: ['Високі витрати ручної праці', 'Складність забезпечення найвищої якості молока', 'Низька продуктивність оператора']
+        },
+        {
+            maxCows: 200,
+            name: 'Доїльний зал "Ялинка" (Herringbone)',
+            imageTag: '',
+            desc: 'Класичний доїльний зал, де корови розташовуються під кутом 30-33 градуси до траншеї оператора. Забезпечує хороший доступ до вимені збоку.',
+            throughput: '40-100 корів на годину',
+            automation: 'Середній (автоматичне зняття стаканів, облік молока)',
+            pros: ['Оптимальне співвідношення ціна/якість', 'Високий рівень безпеки оператора', 'Можливість інтеграції систем управління стадом'],
+            cons: ['Пропускна здатність обмежена найповільнішою коровою в групі', 'Потребує окремого приміщення']
+        },
+        {
+            maxCows: 500,
+            name: 'Доїльний зал "Паралель" (Parallel) або Роботизована система (VMS)',
+            imageTag: '',
+            desc: 'У "Паралелі" корови стоять під кутом 90 градусів до траншеї (доступ ззаду). Роботи (по 1 на кожні 60-70 корів) забезпечують добровільне доїння без втручання людини.',
+            throughput: '100-250 корів на годину (Паралель)',
+            automation: 'Високий (особливо у випадку роботів VMS)',
+            pros: ['Економія простору (Паралель)', 'Швидкий вихід тварин (фронтальний вихід)', 'Максимальна автоматизація та зниження стресу (Роботи)'],
+            cons: ['Високі капіталовкладення', 'Доступ до вимені тільки ззаду (Паралель)', 'Високі вимоги до технічного обслуговування (Роботи)']
+        },
+        {
+            maxCows: 2000,
+            name: 'Доїльний зал "Карусель" (Rotary)',
+            imageTag: '',
+            desc: 'Роторна система, де оператори стоять на місці, а корови рухаються на платформі. Забезпечує безперервний конвеєрний процес доїння.',
+            throughput: '200-600 корів на годину',
+            automation: 'Дуже високий',
+            pros: ['Максимальна продуктивність операторів', 'Рівномірний робочий процес', 'Чудовий огляд всього стада під час доїння'],
+            cons: ['Дуже висока вартість обладнання та будівництва', 'Неефективно для малих ферм (тривалий час простою)']
+        },
+        {
+            maxCows: 10000,
+            name: 'Індустріальні рішення: Кілька залів "Карусель" (Rotary)',
+            imageTag: '',
+            desc: 'Для мега-ферм використовується кластерний підхід: встановлення 2-4 великих "Каруселей" (на 80-100 місць кожна), що працюють паралельно у змінах 24/7.',
+            throughput: 'Від 600 до 2000+ корів на годину (сумарно)',
+            automation: 'Максимальний індустріальний рівень',
+            pros: ['Масштабованість', 'Безперебійність процесу (резервування потужностей)', 'Максимальна економічна віддача на великих обсягах'],
+            cons: ['Астрономічні капітальні витрати', 'Складна логістика руху тварин на фермі', 'Критична залежність від енергопостачання та сервісу']
+        }
+    ];
+
+    function calculateSystem() {
+        const cows = parseInt(document.getElementById('cowInput').value);
+        let selectedSystem = systems[systems.length - 1]; // За замовчуванням найбільша
+
+        for (let i = 0; i < systems.length; i++) {
+            if (cows <= systems[i].maxCows) {
+                selectedSystem = systems[i];
+                break;
+            }
+        }
+
+        // Оновлення UI
+        document.getElementById('systemName').innerText = selectedSystem.name;
+        document.getElementById('imagePlaceholder').innerText = selectedSystem.imageTag;
+        document.getElementById('imagePlaceholder').style.color = '#7f8c8d';
+        document.getElementById('imagePlaceholder').style.fontStyle = 'italic';
+        document.getElementById('imagePlaceholder').style.marginBottom = '10px';
+        document.getElementById('imagePlaceholder').style.display = 'block';
+        
+        document.getElementById('systemDesc').innerText = selectedSystem.desc;
+        document.getElementById('throughput').innerText = selectedSystem.throughput;
+        document.getElementById('automation').innerText = selectedSystem.automation;
+
+        const prosList = document.getElementById('prosList');
+        prosList.innerHTML = '';
+        selectedSystem.pros.forEach(p => {
+            const li = document.createElement('li');
+            li.innerText = p;
+            prosList.appendChild(li);
+        });
+
+        const consList = document.getElementById('consList');
+        consList.innerHTML = '';
+        selectedSystem.cons.forEach(c => {
+            const li = document.createElement('li');
+            li.innerText = c;
+            consList.appendChild(li);
+        });
+
+        document.getElementById('resultPanel').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
